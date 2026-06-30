@@ -1,0 +1,23 @@
+{% extends 'finance/base.html' %}
+{% block title %}登录 - 智能家庭理财系统{% endblock %}
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 80vh;">
+    <div class="col-lg-5">
+        <div class="brand-panel p-4 p-md-5 mb-4">
+            <h1 class="h3 fw-bold">让全家一起看清钱花到哪里</h1>
+            <p class="mb-0 opacity-75">先登录，再把家庭收支、预算和账户放到同一本账里统一管理。</p>
+        </div>
+        <div class="card panel-card">
+            <div class="card-body p-4">
+                <h2 class="h4 mb-4">账号登录</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form.as_p }}
+                    <button class="btn btn-primary w-100" type="submit">登录系统</button>
+                </form>
+                <p class="mt-3 mb-0 text-center">还没有账号？<a href="{% url 'register' %}">先注册</a></p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,187 @@
+{% extends 'finance/base.html' %}
+{% block title %}报表分析 - 智能家庭理财系统{% endblock %}
+{% block content %}
+<div class="brand-panel p-4 p-md-5 mb-4">
+    <div class="d-flex justify-content-between align-items-start flex-column flex-lg-row gap-3">
+        <div>
+            <div class="small opacity-75 mb-2">{{ scope_label }}</div>
+            <h1 class="h3 fw-bold mb-2">{{ family.name }}</h1>
+            <p class="mb-0 opacity-75">
+                {% if can_manage_family %}
+                    把全家流水变成趋势、结构和预算执行结果，方便快速看清钱花在了哪里、哪些分类需要及时控制。
+                {% else %}
+                    这里展示你自己的账单趋势和消费结构，不包含全家预算、账户和其他成员数据。
+                {% endif %}
+            </p>
+        </div>
+        {% if can_manage_family %}
+            <a class="btn btn-light" href="{% url 'settings' %}">去设置预算</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card stat-card">
+            <div class="card-body">
+                <div class="text-muted small">本月收入</div>
+                <div class="fs-3 fw-bold text-success">¥{{ monthly_income_total|floatformat:2 }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card">
+            <div class="card-body">
+                <div class="text-muted small">本月支出</div>
+                <div class="fs-3 fw-bold text-danger">¥{{ monthly_expense_total|floatformat:2 }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card">
+            <div class="card-body">
+                <div class="text-muted small">{% if can_manage_family %}分类预算已分配{% else %}本月结余{% endif %}</div>
+                <div class="fs-4 fw-bold">{% if can_manage_family %}¥{{ category_budget_allocated_total|floatformat:2 }}{% else %}¥{{ monthly_balance|floatformat:2 }}{% endif %}</div>
+                <div class="small text-muted mt-1">{% if can_manage_family %}总预算 ¥{{ category_budget_total|floatformat:2 }}{% else %}仅统计个人账单{% endif %}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card panel-card mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">近 6 个月收支趋势</h2>
+                <div id="trendChart" style="height: 360px;"></div>
+            </div>
+        </div>
+        {% if can_manage_family %}
+            <div class="card panel-card mb-4">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">分类预算执行对比</h2>
+                    {% if category_budget_items %}
+                        <div id="budgetCompareChart" style="height: 360px;"></div>
+                    {% else %}
+                        <div class="alert alert-info mb-0">本月还没有配置分类预算，先去设置中心为重点支出分类分配额度。</div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+        <div class="card panel-card">
+            <div class="card-body">
+                <h2 class="h5 mb-3">{% if can_manage_family %}成员消费对比{% else %}个人消费分布{% endif %}</h2>
+                <div id="memberSpendChart" style="height: 320px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card panel-card mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">本月支出结构</h2>
+                <div id="categoryPieChart" style="height: 320px;"></div>
+            </div>
+        </div>
+        {% if can_manage_family %}
+            <div class="card panel-card">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">分类预算执行明细</h2>
+                    {% for item in category_budget_items %}
+                        <div class="border rounded-3 p-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong>{{ item.category_name }}</strong>
+                                <span class="badge {% if item.status == 'danger' %}text-bg-danger{% elif item.status == 'warning' %}text-bg-warning{% else %}text-bg-success{% endif %}">
+                                    {{ item.status_label }}
+                                </span>
+                            </div>
+                            <div class="small text-muted mb-2">预算 ¥{{ item.budget_amount|floatformat:2 }} / 已用 ¥{{ item.spent_amount|floatformat:2 }}</div>
+                            <div class="progress mb-2" style="height: 10px;">
+                                <div class="progress-bar {% if item.status == 'danger' %}bg-danger{% elif item.status == 'warning' %}bg-warning{% else %}bg-success{% endif %}"
+                                     style="width: {% if item.usage_rate > 100 %}100{% else %}{{ item.usage_rate|floatformat:0 }}{% endif %}%"></div>
+                            </div>
+                            <div class="d-flex justify-content-between small">
+                                <span>使用率 {{ item.usage_rate|floatformat:2 }}%</span>
+                                <span>结余 ¥{{ item.remaining_amount|floatformat:2 }}</span>
+                            </div>
+                        </div>
+                    {% empty %}
+                        <div class="text-muted">暂无分类预算明细。</div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% else %}
+            <div class="card panel-card">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">阅读提示</h2>
+                    <div class="small text-muted">普通成员报表只显示自己的收支变化。如果你需要看家庭预算、导入导出或成员对比，请联系家庭管理员。</div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ trend_labels|json_script:"trend-labels" }}
+{{ income_trend|json_script:"income-trend" }}
+{{ expense_trend|json_script:"expense-trend" }}
+{{ category_share_values|json_script:"category-share-values" }}
+{{ member_share_labels|json_script:"member-share-labels" }}
+{{ member_share_values|json_script:"member-share-values" }}
+{{ category_budget_labels|json_script:"category-budget-labels" }}
+{{ category_budget_amounts|json_script:"category-budget-amounts" }}
+{{ category_budget_spent_amounts|json_script:"category-budget-spent-amounts" }}
+<script>
+    const trendChart = echarts.init(document.getElementById('trendChart'));
+    const categoryPieChart = echarts.init(document.getElementById('categoryPieChart'));
+    const memberSpendChart = echarts.init(document.getElementById('memberSpendChart'));
+    const budgetCompareTarget = document.getElementById('budgetCompareChart');
+    const trendLabels = JSON.parse(document.getElementById('trend-labels').textContent);
+    const incomeTrend = JSON.parse(document.getElementById('income-trend').textContent);
+    const expenseTrend = JSON.parse(document.getElementById('expense-trend').textContent);
+    const categoryShareValues = JSON.parse(document.getElementById('category-share-values').textContent);
+    const memberShareLabels = JSON.parse(document.getElementById('member-share-labels').textContent);
+    const memberShareValues = JSON.parse(document.getElementById('member-share-values').textContent);
+    const categoryBudgetLabels = JSON.parse(document.getElementById('category-budget-labels').textContent);
+    const categoryBudgetAmounts = JSON.parse(document.getElementById('category-budget-amounts').textContent);
+    const categoryBudgetSpentAmounts = JSON.parse(document.getElementById('category-budget-spent-amounts').textContent);
+
+    trendChart.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { data: ['收入', '支出'] },
+        xAxis: { type: 'category', data: trendLabels },
+        yAxis: { type: 'value' },
+        series: [
+            { name: '收入', type: 'line', smooth: true, data: incomeTrend, itemStyle: { color: '#16a34a' } },
+            { name: '支出', type: 'line', smooth: true, data: expenseTrend, itemStyle: { color: '#dc2626' } }
+        ]
+    });
+
+    categoryPieChart.setOption({
+        tooltip: { trigger: 'item' },
+        series: [{ type: 'pie', radius: ['45%', '72%'], data: categoryShareValues }]
+    });
+
+    memberSpendChart.setOption({
+        tooltip: { trigger: 'axis' },
+        xAxis: { type: 'category', data: memberShareLabels },
+        yAxis: { type: 'value' },
+        series: [{ type: 'bar', data: memberShareValues, itemStyle: { color: '#2563eb' } }]
+    });
+
+    if (budgetCompareTarget && categoryBudgetLabels.length) {
+        const budgetCompareChart = echarts.init(budgetCompareTarget);
+        budgetCompareChart.setOption({
+            tooltip: { trigger: 'axis' },
+            legend: { data: ['分类预算', '实际支出'] },
+            xAxis: { type: 'category', data: categoryBudgetLabels },
+            yAxis: { type: 'value' },
+            series: [
+                { name: '分类预算', type: 'bar', data: categoryBudgetAmounts, itemStyle: { color: '#60a5fa' } },
+                { name: '实际支出', type: 'bar', data: categoryBudgetSpentAmounts, itemStyle: { color: '#f97316' } }
+            ]
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}智能家庭理财系统{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #f6f7fb 0%, #eef3ff 45%, #fffaf2 100%);
+            min-height: 100vh;
+        }
+        .brand-panel {
+            background: linear-gradient(135deg, #1f3c88, #2f6fed);
+            color: #fff;
+            border-radius: 1rem;
+            box-shadow: 0 20px 45px rgba(47, 111, 237, 0.18);
+        }
+        .stat-card, .panel-card {
+            border: 0;
+            border-radius: 1rem;
+            box-shadow: 0 12px 24px rgba(16, 24, 40, 0.08);
+        }
+        .navbar {
+            backdrop-filter: blur(12px);
+            background: rgba(255, 255, 255, 0.9);
+        }
+        .floating-ai-launcher {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            z-index: 1050;
+            border-radius: 999px;
+            padding: 12px 18px;
+            box-shadow: 0 18px 36px rgba(31, 60, 136, 0.28);
+        }
+        .floating-ai-panel {
+            position: fixed;
+            right: 24px;
+            bottom: 88px;
+            width: min(420px, calc(100vw - 24px));
+            max-height: 72vh;
+            z-index: 1050;
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: 0 24px 48px rgba(16, 24, 40, 0.18);
+        }
+        .floating-ai-messages {
+            max-height: 42vh;
+            overflow-y: auto;
+            background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+        }
+        .floating-ai-bubble-user {
+            background: #1f3c88;
+            color: #fff;
+            border-radius: 1rem 1rem 0.25rem 1rem;
+        }
+        .floating-ai-bubble-assistant {
+            background: #eef4ff;
+            color: #1f2937;
+            border-radius: 1rem 1rem 1rem 0.25rem;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    {% if user.is_authenticated %}
+    <nav class="navbar navbar-expand-lg border-bottom sticky-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="{% url 'dashboard' %}">智能家庭理财系统</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link" href="{% url 'dashboard' %}">首页</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'income_list' %}">收入管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'expense_list' %}">支出管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'reports' %}">{% if can_manage_family %}报表分析{% else %}我的报表{% endif %}</a></li>
+                    {% if can_manage_family %}
+                        <li class="nav-item"><a class="nav-link" href="{% url 'import_export' %}">数据导入导出</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{% url 'settings' %}">设置中心</a></li>
+                    {% endif %}
+                </ul>
+                <div class="d-flex gap-3 align-items-center">
+                    {% if current_membership %}
+                        <span class="badge {% if can_manage_family %}text-bg-dark{% else %}text-bg-secondary{% endif %}">
+                            {{ current_membership.get_role_display }}
+                        </span>
+                    {% endif %}
+                    <span class="text-muted small">{{ user.first_name|default:user.username }}</span>
+                    <a class="btn btn-outline-primary btn-sm" href="{% url 'logout' %}">退出</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+    {% endif %}
+
+    <main class="container py-4">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+
+    {% if user.is_authenticated %}
+        <button type="button" class="btn btn-primary floating-ai-launcher" id="floating-ai-launcher">
+            AI 理财助手
+        </button>
+        <div class="card floating-ai-panel d-none" id="floating-ai-panel">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="fw-semibold">AI 理财助手</div>
+                    <div class="small text-muted">
+                        {% if can_manage_family %}
+                            可帮你查、增、改、删收入、支出、预算、分类
+                        {% else %}
+                            可帮你查、增、改、删自己的收入和支出
+                        {% endif %}
+                    </div>
+                </div>
+                <button type="button" class="btn-close" id="floating-ai-close"></button>
+            </div>
+            <div class="card-body p-0">
+                <div class="floating-ai-messages p-3" id="floating-ai-messages">
+                    <div class="d-flex mb-3">
+                        <div class="floating-ai-bubble-assistant p-3 small">
+                            可以直接对我说：
+                            “帮我查最近 5 笔支出”
+                            “新增一笔今天餐饮支出 35 元，账户是微信，备注午饭”
+                            {% if can_manage_family %}
+                                “把 2026-06 的预算改成 6000 元，预警线 85%”
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="border-top p-3">
+                    <form id="floating-ai-form">
+                        {% csrf_token %}
+                        <input type="hidden" id="floating-ai-history" value="[]">
+                        <div class="mb-2">
+                            <textarea class="form-control" id="floating-ai-input" rows="3" placeholder="请输入你的问题或操作要求"></textarea>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <div class="small text-muted">当前权限：
+                                {% if can_manage_family %}管理员，全家数据{% else %}普通成员，仅自己的收支{% endif %}
+                            </div>
+                            <button class="btn btn-primary" type="submit">发送</button>
+                        </div>
+                        <div class="small text-danger mt-2 d-none" id="floating-ai-error"></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const launcher = document.getElementById('floating-ai-launcher');
+        const panel = document.getElementById('floating-ai-panel');
+        const closeBtn = document.getElementById('floating-ai-close');
+        const form = document.getElementById('floating-ai-form');
+        const input = document.getElementById('floating-ai-input');
+        const messages = document.getElementById('floating-ai-messages');
+        const historyInput = document.getElementById('floating-ai-history');
+        const errorBox = document.getElementById('floating-ai-error');
+
+        function togglePanel(show) {
+            if (!panel) return;
+            panel.classList.toggle('d-none', !show);
+            if (show && input) input.focus();
+        }
+
+        function pushMessage(role, text) {
+            const wrapper = document.createElement('div');
+            wrapper.className = role === 'user' ? 'd-flex justify-content-end mb-3' : 'd-flex mb-3';
+
+            const bubble = document.createElement('div');
+            bubble.className = (role === 'user' ? 'floating-ai-bubble-user' : 'floating-ai-bubble-assistant') + ' p-3 small';
+            bubble.style.whiteSpace = 'pre-wrap';
+            bubble.textContent = text;
+            wrapper.appendChild(bubble);
+            messages.appendChild(wrapper);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        function getHistory() {
+            try {
+                const value = JSON.parse(historyInput.value || '[]');
+                return Array.isArray(value) ? value : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function setHistory(history) {
+            historyInput.value = JSON.stringify(history.slice(-12));
+        }
+
+        if (launcher) {
+            launcher.addEventListener('click', () => togglePanel(true));
+        }
+
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => togglePanel(false));
+        }
+
+        if (form) {
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const message = (input.value || '').trim();
+                if (!message) return;
+
+                errorBox.classList.add('d-none');
+                pushMessage('user', message);
+                input.value = '';
+
+                const history = getHistory();
+                history.push({ role: 'user', content: message });
+
+                const formData = new FormData();
+                formData.append('message', message);
+                formData.append('history', JSON.stringify(history));
+                formData.append('csrfmiddlewaretoken', form.querySelector('[name=csrfmiddlewaretoken]').value);
+
+                try {
+                    const response = await fetch("{% url 'ai_chat' %}", {
+                        method: 'POST',
+                        body: formData,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    const payload = await response.json();
+                    if (!response.ok || !payload.success) {
+                        throw new Error(payload.message || 'AI 助手处理失败');
+                    }
+
+                    const reply = payload.data.reply || '我已经处理完成。';
+                    history.push({ role: 'assistant', content: reply });
+                    setHistory(history);
+                    pushMessage('assistant', reply);
+                } catch (error) {
+                    errorBox.textContent = error.message;
+                    errorBox.classList.remove('d-none');
+                    pushMessage('assistant', `处理失败：${error.message}`);
+                }
+            });
+        }
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

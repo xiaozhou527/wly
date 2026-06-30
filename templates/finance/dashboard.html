@@ -1,0 +1,153 @@
+{% extends 'finance/base.html' %}
+{% block title %}首页看板 - 智能家庭理财系统{% endblock %}
+{% block content %}
+<div class="brand-panel p-4 p-md-5 mb-4">
+    <div class="d-flex flex-column flex-lg-row justify-content-between gap-3">
+        <div>
+            <div class="small opacity-75 mb-2">{{ scope_label }}</div>
+            <h1 class="h3 fw-bold mb-2">{{ family.name }}</h1>
+            <p class="mb-0 opacity-75">
+                {% if can_manage_family %}
+                    这里展示全家本月收支、预算和账户情况，方便你快速判断整体财务状态。
+                {% else %}
+                    这里展示你自己的账单表现，你只能查看和管理与自己相关的收支记录。
+                {% endif %}
+            </p>
+        </div>
+        <div class="d-flex gap-2 align-items-start">
+            <a class="btn btn-light" href="{% url 'income_list' %}">录入收入</a>
+            <a class="btn btn-outline-light" href="{% url 'expense_list' %}">录入支出</a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-3"><div class="card stat-card"><div class="card-body"><div class="text-muted small">本月总收入</div><div class="fs-3 fw-bold text-success">¥{{ total_income|floatformat:2 }}</div></div></div></div>
+    <div class="col-md-6 col-xl-3"><div class="card stat-card"><div class="card-body"><div class="text-muted small">本月总支出</div><div class="fs-3 fw-bold text-danger">¥{{ total_expense|floatformat:2 }}</div></div></div></div>
+    <div class="col-md-6 col-xl-3"><div class="card stat-card"><div class="card-body"><div class="text-muted small">本月结余</div><div class="fs-3 fw-bold text-primary">¥{{ balance|floatformat:2 }}</div></div></div></div>
+    <div class="col-md-6 col-xl-3"><div class="card stat-card"><div class="card-body"><div class="text-muted small">{% if can_manage_family %}家庭总资产{% else %}查看范围{% endif %}</div><div class="fs-3 fw-bold">{% if can_manage_family %}¥{{ total_assets|floatformat:2 }}{% else %}仅个人账单{% endif %}</div></div></div></div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card panel-card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 mb-0">{% if can_manage_family %}预算执行情况{% else %}个人收支概览{% endif %}</h2>
+                    {% if current_budget %}
+                        <span class="badge {% if current_budget.warning_level == 'danger' %}text-bg-danger{% elif current_budget.warning_level == 'warning' %}text-bg-warning{% else %}text-bg-success{% endif %}">
+                            {{ current_budget.month|date:'Y年m月' }}预算
+                        </span>
+                    {% endif %}
+                </div>
+                {% if can_manage_family and current_budget %}
+                    <div class="mb-2">预算总额：<strong>¥{{ current_budget.total_budget|floatformat:2 }}</strong></div>
+                    <div class="mb-2">已用金额：<strong>¥{{ current_budget.spent_amount|floatformat:2 }}</strong></div>
+                    <div class="progress" style="height: 14px;">
+                        <div class="progress-bar {% if current_budget.warning_level == 'danger' %}bg-danger{% elif current_budget.warning_level == 'warning' %}bg-warning{% else %}bg-success{% endif %}" style="width: {% if current_budget.usage_rate > 100 %}100{% else %}{{ current_budget.usage_rate|floatformat:0 }}{% endif %}%"></div>
+                    </div>
+                    <div class="small text-muted mt-2">当前使用率 {{ current_budget.usage_rate|floatformat:1 }}%，预警线 {{ current_budget.warning_threshold }}%</div>
+                {% elif can_manage_family %}
+                    <div class="alert alert-info mb-0">本月还没有设置预算，请到设置中心补充总预算和分类预算。</div>
+                {% else %}
+                    <div class="alert alert-secondary mb-0">普通成员不显示全家预算和账户数据，你可以继续录入并查看自己的账单表现。</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="card panel-card">
+                    <div class="card-body">
+                        <h2 class="h5 mb-3">支出分类排行</h2>
+                        <div id="categoryChart" style="height: 320px;"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card panel-card">
+                    <div class="card-body">
+                        <h2 class="h5 mb-3">{% if can_manage_family %}成员消费排行{% else %}我的消费走势{% endif %}</h2>
+                        <div id="memberChart" style="height: 320px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card panel-card mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">{% if can_manage_family %}账户余额{% else %}最近收入{% endif %}</h2>
+                {% if can_manage_family %}
+                    {% for account in accounts %}
+                        <div class="d-flex justify-content-between border-bottom py-2">
+                            <div>{{ account.name }}<div class="small text-muted">{{ account.get_account_type_display }}</div></div>
+                            <strong>¥{{ account.balance|floatformat:2 }}</strong>
+                        </div>
+                    {% empty %}
+                        <div class="text-muted">还没有账户信息。</div>
+                    {% endfor %}
+                {% else %}
+                    {% for record in recent_incomes %}
+                        <div class="border-bottom py-2">
+                            <div class="d-flex justify-content-between">
+                                <strong>{{ record.category.name }}</strong>
+                                <span class="text-success">¥{{ record.amount|floatformat:2 }}</span>
+                            </div>
+                            <div class="small text-muted">{{ record.income_date }} / {{ record.account.name }}</div>
+                        </div>
+                    {% empty %}
+                        <div class="text-muted">还没有收入记录。</div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+        <div class="card panel-card">
+            <div class="card-body">
+                <h2 class="h5 mb-3">最近支出</h2>
+                {% for record in recent_expenses %}
+                    <div class="border-bottom py-2">
+                        <div class="d-flex justify-content-between">
+                            <strong>{{ record.category.name }}</strong>
+                            <span class="text-danger">¥{{ record.amount|floatformat:2 }}</span>
+                        </div>
+                        <div class="small text-muted">{{ record.member.display_name }} / {{ record.expense_date }}</div>
+                    </div>
+                {% empty %}
+                    <div class="text-muted">还没有支出记录。</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ category_labels|json_script:"category-labels" }}
+{{ category_values|json_script:"category-values" }}
+{{ member_labels|json_script:"member-labels" }}
+{{ member_values|json_script:"member-values" }}
+<script>
+    const categoryChart = echarts.init(document.getElementById('categoryChart'));
+    const memberChart = echarts.init(document.getElementById('memberChart'));
+    const categoryLabels = JSON.parse(document.getElementById('category-labels').textContent);
+    const categoryValues = JSON.parse(document.getElementById('category-values').textContent);
+    const memberLabels = JSON.parse(document.getElementById('member-labels').textContent);
+    const memberValues = JSON.parse(document.getElementById('member-values').textContent);
+
+    categoryChart.setOption({
+        tooltip: { trigger: 'axis' },
+        xAxis: { type: 'category', data: categoryLabels },
+        yAxis: { type: 'value' },
+        series: [{ type: 'bar', data: categoryValues, itemStyle: { color: '#f97316' } }]
+    });
+
+    memberChart.setOption({
+        tooltip: { trigger: 'axis' },
+        xAxis: { type: 'category', data: memberLabels },
+        yAxis: { type: 'value' },
+        series: [{ type: 'bar', data: memberValues, itemStyle: { color: '#2563eb' } }]
+    });
+</script>
+{% endblock %}

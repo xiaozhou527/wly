@@ -1,0 +1,85 @@
+{% extends 'finance/base.html' %}
+{% block title %}数据导入导出 - 智能家庭理财系统{% endblock %}
+{% block content %}
+<div class="brand-panel p-4 p-md-5 mb-4">
+    <div class="small opacity-75 mb-2">数据导入导出</div>
+    <h1 class="h3 fw-bold mb-2">{{ family.name }}</h1>
+    <p class="mb-0 opacity-75">支持导出当前账本、下载模板、批量导入流水，也支持按月份生成家庭财务月报。</p>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card stat-card"><div class="card-body"><div class="text-muted small">收入记录</div><div class="fs-3 fw-bold">{{ income_count }}</div></div></div></div>
+    <div class="col-md-3"><div class="card stat-card"><div class="card-body"><div class="text-muted small">支出记录</div><div class="fs-3 fw-bold">{{ expense_count }}</div></div></div></div>
+    <div class="col-md-3"><div class="card stat-card"><div class="card-body"><div class="text-muted small">成员数量</div><div class="fs-3 fw-bold">{{ member_count }}</div></div></div></div>
+    <div class="col-md-3"><div class="card stat-card"><div class="card-body"><div class="text-muted small">账户数量</div><div class="fs-3 fw-bold">{{ account_count }}</div></div></div></div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card panel-card mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">导出当前数据</h2>
+                <p class="text-muted">导出的文件为真正的 Excel，可直接编辑、保存和再次导入。</p>
+                <div class="d-grid gap-2">
+                    <a class="btn btn-outline-primary" href="{% url 'export_data' 'income' %}">导出收入记录</a>
+                    <a class="btn btn-outline-primary" href="{% url 'export_data' 'expense' %}">导出支出记录</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card panel-card mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">导出月度家庭财务报告</h2>
+                <p class="text-muted">适合答辩展示和汇报，包含总览、预算执行、分类支出、成员消费和流水明细。</p>
+                <form method="get" action="{% url 'export_monthly_report' %}">
+                    <div class="mb-3">
+                        <label class="form-label">报告月份</label>
+                        <input class="form-control" type="month" name="month" value="{{ default_report_month }}">
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-primary" type="submit">下载 Excel 月报</button>
+                        <button class="btn btn-outline-dark" type="submit" formaction="{% url 'export_monthly_report_pdf' %}">下载 PDF 月报</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card panel-card">
+            <div class="card-body">
+                <h2 class="h5 mb-3">下载导入模板</h2>
+                <p class="text-muted">先下载模板，再按模板填写内容，导入成功率会更高。</p>
+                <div class="d-grid gap-2">
+                    <a class="btn btn-outline-secondary" href="{% url 'export_data' 'template-income' %}">下载收入模板</a>
+                    <a class="btn btn-outline-secondary" href="{% url 'export_data' 'template-expense' %}">下载支出模板</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card panel-card">
+            <div class="card-body">
+                <h2 class="h5 mb-3">批量导入流水</h2>
+                <p class="text-muted">导入前请先确认“成员、账户、分类”已经在设置中心创建完成。</p>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">导入类型</label>
+                        <select class="form-select" name="record_type" required>
+                            <option value="income">收入记录</option>
+                            <option value="expense">支出记录</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">选择 Excel 文件</label>
+                        <input class="form-control" type="file" name="data_file" accept=".xlsx,.csv" required>
+                    </div>
+                    <button class="btn btn-primary w-100" type="submit">开始导入</button>
+                </form>
+                <hr>
+                <div class="small text-muted">字段说明：优先上传 `.xlsx` 文件；日期建议用 `2026-06-23` 格式；金额只填数字；成员、分类、账户名称需和系统内完全一致。</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,142 @@
+{% extends 'finance/base.html' %}
+{% block title %}设置中心 - 智能家庭理财系统{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h1 class="h4 mb-1">设置中心</h1>
+        <div class="text-muted">在这里完成成员、账户、分类、总预算和分类预算的基础配置。</div>
+    </div>
+    <div class="badge text-bg-primary px-3 py-2">{{ family.name }}</div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card panel-card mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">添加家庭成员</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="member">
+                    {{ membership_form.as_p }}
+                    <button class="btn btn-primary" type="submit">加入家庭</button>
+                </form>
+                <hr>
+                {% for member in memberships %}
+                    <div class="d-flex justify-content-between border-bottom py-2">
+                        <div>
+                            <strong>{{ member.display_name }}</strong>
+                            <div class="small text-muted">{{ member.user.username }}</div>
+                        </div>
+                        <span class="badge {% if member.role == 'admin' %}text-bg-dark{% else %}text-bg-secondary{% endif %}">{{ member.get_role_display }}</span>
+                    </div>
+                {% empty %}
+                    <div class="text-muted">还没有成员。</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card panel-card mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">账户管理</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="account">
+                    {{ account_form.as_p }}
+                    <button class="btn btn-primary" type="submit">新增账户</button>
+                </form>
+                <hr>
+                {% for account in accounts %}
+                    <div class="d-flex justify-content-between border-bottom py-2">
+                        <div>
+                            {{ account.name }}
+                            <div class="small text-muted">{{ account.get_account_type_display }}</div>
+                        </div>
+                        <strong>¥{{ account.balance }}</strong>
+                    </div>
+                {% empty %}
+                    <div class="text-muted">还没有账户。</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card panel-card">
+            <div class="card-body">
+                <h2 class="h5 mb-3">分类管理</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="category">
+                    {{ category_form.as_p }}
+                    <button class="btn btn-primary" type="submit">新增分类</button>
+                </form>
+                <hr>
+                {% for category in categories %}
+                    <div class="d-flex justify-content-between border-bottom py-2">
+                        <div>{{ category.name }}</div>
+                        <span class="text-muted small">{{ category.get_category_type_display }}</span>
+                    </div>
+                {% empty %}
+                    <div class="text-muted">还没有分类。</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card panel-card mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">总预算设置</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="budget">
+                    {{ budget_form.as_p }}
+                    <button class="btn btn-primary" type="submit">保存总预算</button>
+                </form>
+                <hr>
+                {% for budget in budgets %}
+                    <div class="d-flex justify-content-between border-bottom py-2">
+                        <div>
+                            {{ budget.month|date:'Y年m月' }}
+                            <div class="small text-muted">预警线 {{ budget.warning_threshold }}%</div>
+                        </div>
+                        <div class="text-end">
+                            <strong>¥{{ budget.total_budget }}</strong>
+                            <div class="small text-muted">已分配 ¥{{ budget.category_budget_total }}</div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="text-muted">还没有预算记录。</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card panel-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <div>
+                        <h2 class="h5 mb-1">分类预算设置</h2>
+                        <div class="small text-muted">把月总预算拆到餐饮、居住、交通等支出分类，后续报表会直接展示执行情况。</div>
+                    </div>
+                </div>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="category_budget">
+                    {{ category_budget_form.as_p }}
+                    <button class="btn btn-primary" type="submit">保存分类预算</button>
+                </form>
+                <hr>
+                {% for item in category_budgets %}
+                    <div class="d-flex justify-content-between border-bottom py-2">
+                        <div>
+                            <strong>{{ item.category.name }}</strong>
+                            <div class="small text-muted">{{ item.budget.month|date:'Y年m月' }}</div>
+                        </div>
+                        <strong>¥{{ item.amount }}</strong>
+                    </div>
+                {% empty %}
+                    <div class="text-muted">还没有分类预算。先创建一个总预算，再为重点支出分类分配额度。</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

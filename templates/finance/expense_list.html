@@ -1,0 +1,95 @@
+{% extends 'finance/base.html' %}
+{% block title %}支出管理 - 智能家庭理财系统{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card panel-card">
+            <div class="card-body">
+                <h1 class="h5 mb-3">新增支出</h1>
+                {% if not can_manage_family %}
+                    <div class="alert alert-secondary small">普通成员默认只能为自己录入支出记录。</div>
+                {% endif %}
+                <form method="post">
+                    {% csrf_token %}
+                    {% for hidden in form.hidden_fields %}
+                        {{ hidden }}
+                    {% endfor %}
+                    {% for field in form.visible_fields %}
+                        {% if field.name == 'is_shared' %}
+                            <div class="mb-3">
+                                <div class="form-check">
+                                    {{ field }}
+                                    <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                </div>
+                                {% if field.help_text %}
+                                    <div class="form-text">{{ field.help_text }}</div>
+                                {% endif %}
+                                {% for error in field.errors %}
+                                    <div class="text-danger small mt-1">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="mb-3">
+                                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% if field.help_text %}
+                                    <div class="form-text">{{ field.help_text }}</div>
+                                {% endif %}
+                                {% for error in field.errors %}
+                                    <div class="text-danger small mt-1">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}
+                        <div class="alert alert-danger py-2">{{ error }}</div>
+                    {% endfor %}
+                    <button class="btn btn-primary w-100" type="submit">保存支出记录</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card panel-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <h2 class="h5 mb-0">{% if can_manage_family %}支出记录{% else %}我的支出记录{% endif %}</h2>
+                    <span class="text-muted small">{{ family.name }}</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>成员</th>
+                                <th>分类</th>
+                                <th>账户</th>
+                                <th>金额</th>
+                                <th>是否公共</th>
+                                <th>备注</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for record in records %}
+                                <tr>
+                                    <td>{{ record.expense_date }}</td>
+                                    <td>{{ record.member.display_name }}</td>
+                                    <td>{{ record.category.name }}</td>
+                                    <td>{{ record.account.name }}</td>
+                                    <td class="text-danger">￥{{ record.amount|floatformat:2 }}</td>
+                                    <td>{{ record.is_shared|yesno:'是,否' }}</td>
+                                    <td>{{ record.note|default:'-' }}</td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted py-4">还没有支出记录。</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
